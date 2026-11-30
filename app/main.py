@@ -35,7 +35,7 @@ async def verificar_conexion_redis() -> bool:
         import redis.asyncio as aioredis
     except ImportError:
         return False
-    r = aioredis.from_url(get_config().REDIS_URL, socket_timeout=1.0)
+    r = aioredis.from_url(get_config().REDIS_URL, socket_timeout=3.0)
     try:
         await r.ping()
         return True
@@ -124,13 +124,13 @@ def crear_app() -> FastAPI:
         estado: dict[str, str] = {"api": "ok", "base_datos": "error", "redis": "error"}
 
         try:
-            await asyncio.wait_for(verificar_conexion_db(), timeout=1.0)
+            await asyncio.wait_for(verificar_conexion_db(), timeout=3.0)
             estado["base_datos"] = "ok"
         except Exception:
             pass
 
         try:
-            await asyncio.wait_for(verificar_conexion_redis(), timeout=1.0)
+            await asyncio.wait_for(verificar_conexion_redis(), timeout=3.0)
             estado["redis"] = "ok"
         except Exception:
             pass

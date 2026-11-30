@@ -20,6 +20,10 @@ class Configuracion(BaseSettings):
     )
 
     DATABASE_URL: str = "postgresql+asyncpg://abogator:abogator@localhost:5432/abogator"
+    DB_POOL_SIZE: int = Field(default=5, ge=1)
+    DB_MAX_OVERFLOW: int = Field(default=5, ge=0)
+    DB_CONNECT_TIMEOUT: int = Field(default=10, ge=1)
+    DB_STATEMENT_CACHE_SIZE: int = Field(default=0, ge=0)
     REDIS_URL: str = "redis://localhost:6379/0"
     JWT_SECRET: str = "dev-secret-cambiar-en-produccion-jwt-32chars"
     PAQUETE_SECRET: str = "dev-secret-cambiar-en-produccion-paquete"

@@ -47,10 +47,15 @@ async def run_async_migrations() -> None:
     ini_section = config.get_section(config.config_ini_section) or {}
     ini_section["sqlalchemy.url"] = get_url()
 
+    cfg = get_config()
     connectable = async_engine_from_config(
         ini_section,
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
+        connect_args={
+            "timeout": cfg.DB_CONNECT_TIMEOUT,
+            "statement_cache_size": cfg.DB_STATEMENT_CACHE_SIZE,
+        },
     )
     async with connectable.connect() as connection:
         await connection.run_sync(do_run_migrations)

@@ -119,7 +119,14 @@ def _crear_datos_tarjeta(sprint_id: int, tipo: TipoTarjeta, numero: int) -> dict
 
 async def seed() -> None:
     cfg = get_config()
-    engine = create_async_engine(cfg.DATABASE_URL, echo=False)
+    engine = create_async_engine(
+        cfg.DATABASE_URL,
+        echo=False,
+        connect_args={
+            "timeout": cfg.DB_CONNECT_TIMEOUT,
+            "statement_cache_size": cfg.DB_STATEMENT_CACHE_SIZE,
+        },
+    )
     factory = async_sessionmaker(engine, expire_on_commit=False)
 
     async with factory() as sesion:

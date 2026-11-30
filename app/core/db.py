@@ -23,9 +23,12 @@ def _get_engine() -> AsyncEngine:
             cfg.DATABASE_URL,
             echo=False,
             pool_pre_ping=True,
-            pool_size=10,
-            max_overflow=20,
-            connect_args={"timeout": 2},
+            pool_size=cfg.DB_POOL_SIZE,
+            max_overflow=cfg.DB_MAX_OVERFLOW,
+            connect_args={
+                "timeout": cfg.DB_CONNECT_TIMEOUT,
+                "statement_cache_size": cfg.DB_STATEMENT_CACHE_SIZE,
+            },
         )
     return _engine
 
