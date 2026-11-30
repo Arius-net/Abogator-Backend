@@ -26,9 +26,7 @@ def _get_engine() -> AsyncEngine:
             "prepared_statement_cache_size": cfg.DB_STATEMENT_CACHE_SIZE,
         }
         if cfg.DB_STATEMENT_CACHE_SIZE == 0:
-            connect_args["prepared_statement_name_func"] = (
-                lambda: f"__asyncpg_{uuid.uuid4().hex}__"
-            )
+            connect_args["prepared_statement_name_func"] = lambda: f"__asyncpg_{uuid.uuid4().hex}__"
 
         _engine = create_async_engine(
             cfg.DATABASE_URL,

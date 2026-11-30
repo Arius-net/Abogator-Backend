@@ -80,7 +80,11 @@ def _crear_datos_tarjeta(sprint_id: int, tipo: TipoTarjeta, numero: int) -> dict
             "tipo": "por_que",
             "enunciado": "¿Por qué la línea de código señalada constituye una infracción?",
             "opciones": [
-                {"id": 1, "texto": "tracker.recordKeystrokes() en linea 2 captura sin consentimiento", "es_correcta": True},
+                {
+                    "id": 1,
+                    "texto": "tracker.recordKeystrokes() en linea 2 captura sin consentimiento",
+                    "es_correcta": True,
+                },
                 {
                     "id": 2,
                     "texto": "const tracker = new Analytics() en linea 1 consume mucha RAM",
