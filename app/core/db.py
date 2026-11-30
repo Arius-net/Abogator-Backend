@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import uuid
 from collections.abc import AsyncGenerator
 
 from sqlalchemy.ext.asyncio import (
@@ -19,16 +20,23 @@ def _get_engine() -> AsyncEngine:
     global _engine
     if _engine is None:
         cfg = get_config()
+        connect_args: dict[str, object] = {
+            "timeout": cfg.DB_CONNECT_TIMEOUT,
+            "statement_cache_size": cfg.DB_STATEMENT_CACHE_SIZE,
+            "prepared_statement_cache_size": cfg.DB_STATEMENT_CACHE_SIZE,
+        }
+        if cfg.DB_STATEMENT_CACHE_SIZE == 0:
+            connect_args["prepared_statement_name_func"] = (
+                lambda: f"__asyncpg_{uuid.uuid4().hex}__"
+            )
+
         _engine = create_async_engine(
             cfg.DATABASE_URL,
             echo=False,
             pool_pre_ping=True,
             pool_size=cfg.DB_POOL_SIZE,
             max_overflow=cfg.DB_MAX_OVERFLOW,
-            connect_args={
-                "timeout": cfg.DB_CONNECT_TIMEOUT,
-                "statement_cache_size": cfg.DB_STATEMENT_CACHE_SIZE,
-            },
+            connect_args=connect_args,
         )
     return _engine
 

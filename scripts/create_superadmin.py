@@ -37,13 +37,18 @@ async def crear_superadmin() -> None:
         print("ERROR: Define ADMIN_EMAIL y ADMIN_PASSWORD en el entorno.", file=sys.stderr)
         sys.exit(1)
 
+    connect_args: dict[str, object] = {
+        "timeout": cfg.DB_CONNECT_TIMEOUT,
+        "statement_cache_size": cfg.DB_STATEMENT_CACHE_SIZE,
+        "prepared_statement_cache_size": cfg.DB_STATEMENT_CACHE_SIZE,
+    }
+    if cfg.DB_STATEMENT_CACHE_SIZE == 0:
+        connect_args["prepared_statement_name_func"] = lambda: f"__asyncpg_{uuid.uuid4().hex}__"
+
     engine = create_async_engine(
         cfg.DATABASE_URL,
         echo=False,
-        connect_args={
-            "timeout": cfg.DB_CONNECT_TIMEOUT,
-            "statement_cache_size": cfg.DB_STATEMENT_CACHE_SIZE,
-        },
+        connect_args=connect_args,
     )
     factory = async_sessionmaker(engine, expire_on_commit=False)
 
