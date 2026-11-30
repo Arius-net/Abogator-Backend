@@ -98,9 +98,7 @@ class FCMAPNsProvider(PushProvider):
             token=token,
             notification=messaging.Notification(title=titulo, body=cuerpo),
             data=datos_str or None,
-            android=messaging.AndroidConfig(priority="high")
-            if plataforma == "android"
-            else None,
+            android=messaging.AndroidConfig(priority="high") if plataforma == "android" else None,
             apns=messaging.APNSConfig(
                 payload=messaging.APNSPayload(
                     aps=messaging.Aps(sound="default"),

@@ -8,8 +8,6 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-logger = logging.getLogger("uvicorn.error")
-
 from app.core.config import get_config
 from app.core.db import cerrar_engine
 from app.core.errores import ErrorNegocio, handler_error_negocio
@@ -22,6 +20,8 @@ from app.dominios.juego.router import router as juego_router
 from app.dominios.sync.router import router as sync_router
 from app.dominios.tienda.router import router as tienda_router
 from app.dominios.usuarios.router import router as usuarios_router
+
+logger = logging.getLogger("uvicorn.error")
 
 
 async def verificar_conexion_db() -> bool:
