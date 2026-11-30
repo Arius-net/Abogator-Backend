@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+import logging
 import uuid
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+
+logger = logging.getLogger("uvicorn.error")
 
 from app.core.config import get_config
 from app.core.db import cerrar_engine
@@ -124,16 +127,16 @@ def crear_app() -> FastAPI:
         estado: dict[str, str] = {"api": "ok", "base_datos": "error", "redis": "error"}
 
         try:
-            await asyncio.wait_for(verificar_conexion_db(), timeout=3.0)
+            await asyncio.wait_for(verificar_conexion_db(), timeout=5.0)
             estado["base_datos"] = "ok"
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Healthcheck DB fallo: %r", exc)
 
         try:
-            await asyncio.wait_for(verificar_conexion_redis(), timeout=3.0)
+            await asyncio.wait_for(verificar_conexion_redis(), timeout=5.0)
             estado["redis"] = "ok"
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Healthcheck Redis fallo: %r", exc)
 
         http_status = 200 if all(v == "ok" for v in estado.values()) else 503
         return JSONResponse(content=estado, status_code=http_status)
