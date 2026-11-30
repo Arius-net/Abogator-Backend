@@ -28,6 +28,7 @@ from app.core.reloj import now
 from app.core.security import cifrar_resolucion, clave_intento_b64
 from app.dominios.juego.repositorio import JuegoRepositorio
 from app.esquemas.examen import (
+    ContraargumentoInfo,
     ContraargumentoInput,
     ContraargumentoRespuesta,
     DecisionExamen,
@@ -493,7 +494,7 @@ class JuegoServicio:
             tarjeta_id=datos.tarjeta_id,
             veredicto=Veredicto(datos.veredicto),
             resultado=res_enum,
-            segundos=datos.segundos,
+            segundos=min(float(datos.segundos), 999.99),
             por_que_ok=por_que_ok,
             evidencia_ok=evidencia_ok,
             justificacion_ok=justificacion_ok,
@@ -1196,6 +1197,8 @@ class JuegoServicio:
             asignada_en_lista = asignada
 
         siguiente_orden = None
+        siguiente_decision: DecisionExamen | None = None
+        contraargumento_info: ContraargumentoInfo | None = None
         cierre = None
 
         if res_enum == ResultadoRespuesta.correcto:
@@ -1203,12 +1206,33 @@ class JuegoServicio:
             xp_tarjeta = 10 * cfg.MULTIPLICADOR_PUNTAJE
             monedas_tarjeta = 5
             asignada_en_lista["contra_entregada_en"] = ahora.isoformat()
+
+            seg_contra_base = escenario.get("segundos_contraargumento", cfg.EXAMEN_SEGUNDOS_CONTRA)
+            limite_contra_s = float(
+                (seg_contra_base * (cfg.EXAMEN_TIEMPO_EXTENDIDO if tiempo_ext else 1.0))
+                + cfg.EXAMEN_TOLERANCIA_RED_S
+            )
+            fundamentos_publicos = [
+                {"id": f["id"], "texto": f["texto"]}
+                for f in asignada_en_lista.get("fundamentos", [])
+            ]
+            contraargumento_info = ContraargumentoInfo(
+                replica_jefe=asignada_en_lista.get("replica_jefe", ""),
+                fundamentos=fundamentos_publicos,
+                segundos_limite=limite_contra_s,
+            )
         elif res_enum == ResultadoRespuesta.parcial:
             intento.parciales = (intento.parciales or 0) + 1
             sig = next((d for d in tarjetas_lista if d["orden"] == asignada["orden"] + 1), None)
             if sig:
                 sig["entregada_en"] = ahora.isoformat()
                 siguiente_orden = sig["orden"]
+                t_sig = await self._repo.buscar_tarjeta_version(
+                    uuid.UUID(str(sig["tarjeta_id"])), int(sig.get("version", 1))
+                )
+                siguiente_decision = self._armar_decision_examen(
+                    sig, t_sig, escenario, usuario.preferencias
+                )
             else:
                 if (intento.hp_jefe or 0) > 0:
                     cierre = await self._cerrar_examen_reprobado(intento, usuario, ahora)
@@ -1239,6 +1263,12 @@ class JuegoServicio:
                 if sig:
                     sig["entregada_en"] = ahora.isoformat()
                     siguiente_orden = sig["orden"]
+                    t_sig = await self._repo.buscar_tarjeta_version(
+                        uuid.UUID(str(sig["tarjeta_id"])), int(sig.get("version", 1))
+                    )
+                    siguiente_decision = self._armar_decision_examen(
+                        sig, t_sig, escenario, usuario.preferencias
+                    )
                 else:
                     if (intento.hp_jefe or 0) > 0:
                         cierre = await self._cerrar_examen_reprobado(intento, usuario, ahora)
@@ -1253,7 +1283,7 @@ class JuegoServicio:
             tarjeta_id=datos.tarjeta_id,
             veredicto=Veredicto(datos.veredicto),
             resultado=res_enum,
-            segundos=datos.segundos,
+            segundos=min(float(datos.segundos), 999.99),
             por_que_ok=False,
             evidencia_ok=False,
             justificacion_ok=False,
@@ -1295,6 +1325,8 @@ class JuegoServicio:
             estado_intento=intento.estado.value,
             siguiente_orden=siguiente_orden,
             cierre=cierre,
+            contraargumento=contraargumento_info,
+            siguiente_decision=siguiente_decision,
         )
 
     async def iniciar_examen(
@@ -1356,11 +1388,13 @@ class JuegoServicio:
 
         tarjetas_asignadas: list[dict[str, Any]] = []
         for idx, d in enumerate(decisiones_ordenadas, start=1):
+            t_actual = await self._repo.buscar_tarjeta_por_id(uuid.UUID(str(d["tarjeta_id"])))
+            version_real = t_actual.version if isinstance(t_actual, Tarjeta) else 1
             tarjetas_asignadas.append(
                 {
                     "orden": idx,
                     "tarjeta_id": str(d["tarjeta_id"]),
-                    "version": 1,
+                    "version": version_real,
                     "hora_crisis": d.get("hora_crisis", 0),
                     "replica_jefe": d.get("replica_jefe", ""),
                     "fundamentos": d.get("fundamentos", []),

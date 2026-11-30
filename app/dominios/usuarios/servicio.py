@@ -88,6 +88,14 @@ class UsuariosServicio:
             amparo_activo=usuario.amparo_activo,
         )
 
+    async def obtener_preferencias(self, usuario_id: uuid.UUID) -> Preferencias:
+        usuario = await self._repo.buscar_por_id(usuario_id)
+        if usuario is None:
+            raise NoEncontrado()
+        if not usuario.preferencias:
+            return Preferencias.por_defecto()
+        return Preferencias.model_validate(usuario.preferencias)
+
     async def guardar_preferencias(
         self, usuario_id: uuid.UUID, prefs: Preferencias
     ) -> Preferencias:
@@ -185,7 +193,7 @@ class UsuariosServicio:
             items=[
                 MovimientoRespuesta(
                     id=m.id,
-                    recurso=m.recurso.value,
+                    recurso=m.recurso.value if hasattr(m.recurso, "value") else str(m.recurso),
                     cantidad=m.cantidad,
                     saldo_resultante=m.saldo_resultante,
                     motivo=m.motivo,
@@ -233,12 +241,27 @@ class UsuariosServicio:
         perfectos_res = await self._s.execute(q_perfectos)
         sprints_perfectos = perfectos_res.scalar_one()
 
+        from app.dominios.contenido.servicio import ContenidoServicio
+
+        modulos_prog = await ContenidoServicio(self._s).listar_modulos_con_progreso(usuario_id)
+        progreso_modulos = [
+            ProgresoModuloRespuesta(
+                modulo_id=m.id,
+                numero=m.numero,
+                titulo=m.titulo,
+                sprints_completados=m.sprints_completados,
+                total_sprints=m.total_sprints,
+                examen_aprobado=m.examen_aprobado,
+            )
+            for m in modulos_prog
+        ]
+
         return PerfilRespuesta(
             precision_global=round(precision, 2),
             racha_actual=usuario.racha_actual,
             racha_maxima=usuario.racha_maxima,
             sprints_perfectos=sprints_perfectos,
-            progreso_modulos=[],
+            progreso_modulos=progreso_modulos,
         )
 
     async def listar_insignias(self, usuario_id: uuid.UUID) -> list[InsigniaRespuesta]:

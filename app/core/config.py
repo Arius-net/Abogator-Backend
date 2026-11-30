@@ -25,6 +25,8 @@ class Configuracion(BaseSettings):
     PAQUETE_SECRET: str = "dev-secret-cambiar-en-produccion-paquete"
 
     API_BASE_URL: str = ""
+    FRONTEND_URL: str = "abogator://"
+    CORS_ORIGINS: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
 
     MULTIPLICADOR_PUNTAJE: int = Field(default=1, ge=1)
     XP_POR_NIVEL: int = Field(default=100, ge=1)
@@ -58,6 +60,8 @@ class Configuracion(BaseSettings):
     ADMIN_PASSWORD: str = ""
 
     PUSH_BACKEND: Literal["simulado", "real"] = "simulado"
+    FIREBASE_CREDENTIALS_PATH: str = ""
+    FIREBASE_CREDENTIALS_JSON: str = ""
     CORREO_BACKEND: Literal["mailpit", "ses"] = "mailpit"
 
     MAILPIT_HOST: str = "mailpit"

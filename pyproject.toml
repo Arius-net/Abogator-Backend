@@ -17,7 +17,7 @@ disable_error_code = ["assignment", "misc", "attr-defined", "index", "arg-type",
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["alembic.*", "bcrypt.*", "apscheduler.*"]
+module = ["alembic.*", "bcrypt.*", "apscheduler.*", "firebase_admin.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

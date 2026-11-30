@@ -3,7 +3,7 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.providers import get_push_provider
+from app.core.providers import PushErrorTransitorio, get_push_provider
 from app.core.reloj import now
 from app.modelos.apelaciones import Notificacion
 from app.modelos.usuarios import DispositivoPush
@@ -50,15 +50,20 @@ async def tarea_envio_push(sesion: AsyncSession) -> int:
 
             alguna_enviada = False
             for dev in devs:
-                exito = await push_provider.enviar(
-                    token=dev.token,
-                    plataforma=dev.plataforma,
-                    titulo=notif.titulo,
-                    cuerpo=notif.cuerpo,
-                    datos={"referencia_id": str(notif.referencia_id)}
-                    if notif.referencia_id
-                    else None,
-                )
+                try:
+                    exito = await push_provider.enviar(
+                        token=dev.token,
+                        plataforma=dev.plataforma,
+                        titulo=notif.titulo,
+                        cuerpo=notif.cuerpo,
+                        datos={"referencia_id": str(notif.referencia_id)}
+                        if notif.referencia_id
+                        else None,
+                    )
+                except PushErrorTransitorio:
+                    # Error transitorio: NO desactivar el token del dispositivo
+                    continue
+
                 if not exito:
                     dev.activo = False
                 else:

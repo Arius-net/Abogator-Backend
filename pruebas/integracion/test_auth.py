@@ -330,6 +330,39 @@ class TestSeguridadAuthServicio:
             mock_correo_prov.enviar_recuperacion.assert_not_called()
 
     @pytest.mark.asyncio
+    async def test_recuperar_contrasena_usa_frontend_url(self) -> None:
+        """El enlace de recuperación debe apuntar a FRONTEND_URL y no a la ruta POST del API."""
+        mock_sesion_db = AsyncMock()
+        servicio = AuthServicio(mock_sesion_db)
+        usuario = Usuario(
+            id=uuid.uuid4(),
+            nombre="Ana",
+            correo="ana@ejemplo.com",
+            rol=RolUsuario.jugador,
+            perfil=PerfilUsuario.desarrollador,
+            estado_cuenta=EstadoCuenta.activo,
+        )
+
+        with (
+            patch.object(servicio._repo, "buscar_por_correo", new_callable=AsyncMock) as m_buscar,
+            patch.object(
+                servicio._repo, "invalidar_restablecimientos_previos", new_callable=AsyncMock
+            ),
+            patch.object(servicio._repo, "crear_restablecimiento", new_callable=AsyncMock),
+            patch("app.dominios.auth.servicio.get_correo_provider") as m_get_correo,
+        ):
+            m_buscar.return_value = usuario
+            mock_correo_prov = AsyncMock()
+            m_get_correo.return_value = mock_correo_prov
+
+            await servicio.recuperar_contrasena("ana@ejemplo.com")
+
+            mock_correo_prov.enviar_recuperacion.assert_awaited_once()
+            enlace = mock_correo_prov.enviar_recuperacion.await_args.kwargs["enlace"]
+            assert enlace.startswith("abogator://restablecer?token=")
+            assert "/v1/auth/restablecer" not in enlace
+
+    @pytest.mark.asyncio
     async def test_restablecer_contrasena_revoca_todas_las_sesiones(self) -> None:
         """Al restablecer contraseña con éxito, todas las sesiones activas se revocan."""
         mock_sesion_db = AsyncMock()

@@ -12,6 +12,9 @@ ENV/
 .env.production
 *.pem
 *.key
+secrets/
+*firebase*adminsdk*.json
+firebase-service-account.json
 
 # Bases de datos y almacenamiento local
 *.sqlite3

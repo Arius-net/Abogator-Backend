@@ -174,6 +174,48 @@ async def test_tarea_envio_push_y_desactiva_token_invalido():
 
 
 @pytest.mark.asyncio
+async def test_tarea_envio_push_error_transitorio_no_desactiva_token():
+    from app.core.providers import PushErrorTransitorio
+
+    uid = uuid.uuid4()
+    notif = Notificacion(
+        id=uuid.uuid4(),
+        usuario_id=uid,
+        tipo="racha",
+        titulo="Racha",
+        cuerpo="Prueba",
+        programada_para=now() - timedelta(minutes=1),
+        estado="pendiente",
+    )
+    dev = DispositivoPush(
+        id=uuid.uuid4(), usuario_id=uid, plataforma="android", token="token_ok", activo=True
+    )
+
+    sesion = AsyncMock()
+    res_notifs = MagicMock()
+    res_notifs.scalars.return_value = [notif]
+    res_devs = MagicMock()
+    res_devs.scalars.return_value = [dev]
+
+    async def mock_execute(stmt):
+        if "notificaciones" in str(stmt):
+            return res_notifs
+        return res_devs
+
+    sesion.execute = AsyncMock(side_effect=mock_execute)
+
+    mock_provider = AsyncMock()
+    mock_provider.enviar.side_effect = PushErrorTransitorio("timeout temporal")
+
+    with patch("worker.tareas.envio_push.get_push_provider", return_value=mock_provider):
+        procesadas = await tarea_envio_push(sesion)
+
+    assert procesadas == 1
+    assert dev.activo is True
+    assert notif.estado == "fallida"
+
+
+@pytest.mark.asyncio
 async def test_tarea_vidas_llenas_notifica_al_llegar_a_cinco():
     uid = uuid.uuid4()
     u = _crear_usuario_test(uid=uid, vidas=0)

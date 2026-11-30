@@ -65,6 +65,23 @@ class CierreIntentoRespuesta(BaseModel):
     insignias_nuevas: list[str]
 
 
+class DecisionExamen(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    orden: int
+    hora_crisis: int
+    tarjeta: dict[str, Any]
+    segundos_limite: float
+
+
+class ContraargumentoInfo(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    replica_jefe: str
+    fundamentos: list[dict[str, Any]]
+    segundos_limite: float
+
+
 class RespuestaEnvioRespuesta(BaseModel):
     resultado: str
     veredicto_correcto: str
@@ -77,6 +94,8 @@ class RespuestaEnvioRespuesta(BaseModel):
     estado_intento: str
     siguiente_orden: int | None
     cierre: CierreIntentoRespuesta | None
+    contraargumento: ContraargumentoInfo | None = None
+    siguiente_decision: DecisionExamen | None = None
 
 
 class EstadoIntentoRespuesta(BaseModel):

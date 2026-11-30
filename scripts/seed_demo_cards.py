@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.core.config import get_config
+from app.esquemas.contenido import ContenidoInteractivo, EscenarioJefe
 from app.modelos.contenido import Sprint, Tarjeta
 from app.modelos.enums import TipoTarjeta
 
@@ -76,13 +77,13 @@ def _crear_datos_tarjeta(sprint_id: int, tipo: TipoTarjeta, numero: int) -> dict
             "lineas_infractoras": [2],
         }
         ci["micro_pregunta"] = {
-            "tipo": "evidencia",
-            "enunciado": "Que linea de codigo implementa la captura no autorizada?",
+            "tipo": "por_que",
+            "enunciado": "¿Por qué la línea de código señalada constituye una infracción?",
             "opciones": [
-                {"id": 1, "texto": "tracker.recordKeystrokes() en linea 2", "es_correcta": True},
+                {"id": 1, "texto": "tracker.recordKeystrokes() en linea 2 captura sin consentimiento", "es_correcta": True},
                 {
                     "id": 2,
-                    "texto": "const tracker = new Analytics() en linea 1",
+                    "texto": "const tracker = new Analytics() en linea 1 consume mucha RAM",
                     "es_correcta": False,
                 },
             ],
@@ -162,54 +163,78 @@ async def seed() -> None:
                 print(f"Sprint {sprint_id}: creadas {len(tarjetas_a_crear)} tarjetas.")
 
         examenes = [6, 12, 18, 24]
+        horas_crisis = [0, 0, 0, 6, 6, 6, 24, 24, 72, 72]
         for examen_id in examenes:
             examen = await sesion.get(Sprint, examen_id)
-            if examen and examen.escenario_jefe is None:
-                escenario = {
-                    "titulo": f"Crisis de Filtracion en Startup FinTech (Sprint {examen_id})",
-                    "descripcion": "El sistema central ha sufrido un incidente de seguridad con riesgo de exfiltracion.",
-                    "jefe": {
-                        "nombre": "Lic. Rodrigo Voraz",
-                        "avatar_url": "boss.png",
-                        "hp_maximo": 100,
-                    },
-                    "decisiones": [
-                        {
-                            "id": "dec_1",
-                            "hora_crisis": 0,
-                            "situacion": "Se detectan accesos anomalos a la base de datos de usuarios.",
-                            "opciones": [
-                                {
-                                    "id": "op_1",
-                                    "texto": "Desconectar servidores afectados inmediatamente",
-                                    "es_correcta": True,
-                                },
-                                {
-                                    "id": "op_2",
-                                    "texto": "Ignorar la alerta hasta el lunes",
-                                    "es_correcta": False,
-                                },
-                            ],
-                            "tiempo_segundos": 30,
-                            "replica_jefe": "En que te basas para interrumpir las operaciones productivas?",
-                            "contraargumentos": [
-                                {
-                                    "id": "fund_1",
-                                    "texto": "Principio de contencion y mitigacion de dano",
-                                    "es_valido": True,
-                                },
-                                {
-                                    "id": "fund_2",
-                                    "texto": "Para ahorrar consumo de energia electrica",
-                                    "es_valido": False,
-                                },
-                            ],
-                        }
-                    ],
-                }
-                examen.escenario_jefe = escenario
-                await sesion.commit()
-                print(f"Cargado escenario de jefe para Sprint {examen_id} (Examen).")
+            if examen is None:
+                continue
+
+            escenario_valido = False
+            if isinstance(examen.escenario_jefe, dict):
+                try:
+                    EscenarioJefe.model_validate(examen.escenario_jefe)
+                    escenario_valido = True
+                except Exception:
+                    escenario_valido = False
+
+            if escenario_valido:
+                print(f"Examen {examen_id} ya tiene un escenario válido.")
+                continue
+
+            res_tarjetas_mod = await sesion.execute(
+                select(Tarjeta)
+                .join(Sprint, Sprint.id == Tarjeta.sprint_id)
+                .where(
+                    Sprint.modulo_id == examen.modulo_id,
+                    Sprint.es_examen == False,
+                    Tarjeta.activa == True,
+                )
+                .limit(10)
+            )
+            tarjetas_modulo = list(res_tarjetas_mod.scalars())
+            if len(tarjetas_modulo) < 10:
+                print(
+                    f"Saltando examen {examen_id}: solo hay {len(tarjetas_modulo)} tarjetas activas en el módulo {examen.modulo_id}."
+                )
+                continue
+
+            decisiones = []
+            for idx, tarjeta in enumerate(tarjetas_modulo, start=1):
+                decisiones.append(
+                    {
+                        "orden": idx,
+                        "tarjeta_id": str(tarjeta.id),
+                        "hora_crisis": horas_crisis[idx - 1],
+                        "replica_jefe": f"Decisión {idx}: ¿Con qué fundamento legal sostienes tu veredicto ante el comité de crisis?",
+                        "fundamentos": [
+                            {
+                                "id": 1,
+                                "texto": "Cumplimiento normativo aplicable, consentimiento informado y contención de riesgo legal.",
+                                "es_correcta": True,
+                            },
+                            {
+                                "id": 2,
+                                "texto": "Criterio comercial de velocidad de despliegue por encima de la normativa vigente.",
+                                "es_correcta": False,
+                            },
+                        ],
+                    }
+                )
+
+            escenario_raw = {
+                "nombre_jefe": "Lic. Rodrigo Voraz",
+                "titulo_crisis": f"Crisis Legal en Producción (Módulo {examen.modulo_id})",
+                "descripcion": "El sistema central enfrenta una auditoría e incidente crítico con riesgo de sanción regulatoria.",
+                "hp_inicial": 100,
+                "dano_por_golpe": 20,
+                "segundos_decision": 15,
+                "segundos_contraargumento": 8,
+                "decisiones": decisiones,
+            }
+            escenario_validado = EscenarioJefe.model_validate(escenario_raw)
+            examen.escenario_jefe = escenario_validado.model_dump(mode="json")
+            await sesion.commit()
+            print(f"Cargado escenario válido de jefe para Sprint {examen_id} (Examen).")
 
     await engine.dispose()
 

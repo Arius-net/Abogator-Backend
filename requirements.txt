@@ -13,3 +13,4 @@ redis==5.2.0
 apscheduler==3.10.4
 httpx==0.28.0
 aiosmtplib==3.0.2
+firebase-admin==6.6.0

@@ -133,6 +133,20 @@ class TestEndpointsCuenta:
         assert data["proxima_vida_en"] is not None
         assert data["monedas"] == 250
 
+    def test_obtener_preferencias(self) -> None:
+        prefs_mock = Preferencias(modo_oscuro=True, tiempo_extendido=True, escala_texto=1.25)
+        with patch.object(
+            UsuariosServicio, "obtener_preferencias", new_callable=AsyncMock
+        ) as m_get_pref:
+            m_get_pref.return_value = prefs_mock
+            resp = client.get("/v1/me/preferencias")
+
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["modo_oscuro"] is True
+        assert data["tiempo_extendido"] is True
+        assert data["escala_texto"] == 1.25
+
     def test_guardar_preferencias(self) -> None:
         nuevas_prefs = Preferencias(
             modo_oscuro=True,

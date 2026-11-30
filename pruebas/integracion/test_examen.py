@@ -265,6 +265,86 @@ def test_responder_decision_examen_tiempo_agotado():
         assert usuario.vidas == 4
         assert intento.errores == 1
         assert data["siguiente_orden"] == 2
+        assert data["contraargumento"] is None
+        assert data["siguiente_decision"] is not None
+        assert data["siguiente_decision"]["orden"] == 2
+
+
+def test_responder_decision_examen_correcta_retorna_contraargumento_sin_respuesta():
+    ahora = now()
+    tid = uuid.uuid4()
+    usuario = _crear_usuario(vidas=5)
+    escenario = _crear_escenario_mock()
+    sprint = Sprint(
+        id=6,
+        modulo_id=1,
+        orden=6,
+        titulo="Examen",
+        objetivo="Objetivo",
+        es_examen=True,
+        escenario_jefe=escenario,
+        ini_presupuesto=70,
+        ini_reputacion=60,
+        ini_velocidad=50,
+        ini_riesgo=25,
+        monedas_max=60,
+    )
+    intento = Intento(
+        id=uuid.uuid4(),
+        usuario_id=USUARIO_ID_TEST,
+        sprint_id=6,
+        tipo=TipoIntento.examen,
+        estado=EstadoIntento.en_curso,
+        ind_presupuesto=70,
+        ind_reputacion=60,
+        ind_velocidad=50,
+        ind_riesgo=25,
+        hp_jefe=100,
+        tarjetas_asignadas=[
+            {
+                "orden": 1,
+                "tarjeta_id": str(tid),
+                "version": 2,
+                "hora_crisis": 0,
+                "replica_jefe": "¿Cuál es tu fundamento legal?",
+                "fundamentos": [
+                    {"id": 1, "texto": "Art. 16 LFPDPPP", "es_correcta": True},
+                    {"id": 2, "texto": "Sin fundamento", "es_correcta": False},
+                ],
+                "entregada_en": ahora.isoformat(),
+                "pausa_s": 0,
+            }
+        ],
+    )
+    tarjeta = _crear_tarjeta_examen(tid)
+    tarjeta.version = 2
+
+    sesion_mock = AsyncMock()
+    servicio = JuegoServicio(sesion_mock)
+    servicio._repo.buscar_usuario_con_lock = AsyncMock(return_value=usuario)
+    servicio._repo.buscar_intento_por_id_con_lock = AsyncMock(return_value=intento)
+    servicio._repo.buscar_respuesta_por_id = AsyncMock(return_value=None)
+    servicio._repo.buscar_respuesta_por_tarjeta = AsyncMock(return_value=None)
+    servicio._repo.buscar_tarjeta_version = AsyncMock(return_value=tarjeta)
+    servicio._repo.buscar_sprint = AsyncMock(return_value=sprint)
+    servicio._repo.listar_respuestas_intento = AsyncMock(return_value=[])
+    servicio._repo.crear_respuesta = AsyncMock()
+
+    with patch("app.dominios.juego.router.JuegoServicio", return_value=servicio):
+        resp = client.post(
+            f"/v1/intentos/{intento.id}/respuestas",
+            json={"tarjeta_id": str(tid), "veredicto": "legal", "segundos": 4.5},
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["resultado"] == "correcto"
+        assert data["siguiente_decision"] is None
+        assert data["contraargumento"] is not None
+        assert data["contraargumento"]["replica_jefe"] == "¿Cuál es tu fundamento legal?"
+        assert data["contraargumento"]["segundos_limite"] == 10.0
+        assert len(data["contraargumento"]["fundamentos"]) == 2
+        for f in data["contraargumento"]["fundamentos"]:
+            assert "es_correcta" not in f
 
 
 def test_contraargumento_acierto_reduce_hp():

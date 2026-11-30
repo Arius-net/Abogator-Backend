@@ -126,6 +126,9 @@ class JuegoRepositorio:
         )
         return res.scalar_one_or_none()
 
+    async def buscar_tarjeta_por_id(self, tarjeta_id: uuid.UUID) -> Tarjeta | None:
+        return await self._s.get(Tarjeta, tarjeta_id)
+
     async def buscar_respuesta_por_id(self, respuesta_id: uuid.UUID) -> Respuesta | None:
         return await self._s.get(Respuesta, respuesta_id)
 

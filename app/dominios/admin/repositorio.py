@@ -6,9 +6,10 @@ from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modelos.admin import AuditoriaAdmin
+from app.modelos.apelaciones import Apelacion
 from app.modelos.contenido import Modulo, Sprint, Tarjeta
 from app.modelos.economia import Comodin
-from app.modelos.enums import EstadoIntento, ResultadoRespuesta, TipoTarjeta
+from app.modelos.enums import EstadoApelacion, EstadoIntento, ResultadoRespuesta, TipoTarjeta
 from app.modelos.juego import Intento, Respuesta
 
 
@@ -99,8 +100,24 @@ class AdminRepositorio:
             {"sprint_id": fila.sprint_id, "quiebras": fila.quiebras} for fila in res_q.all()
         ]
 
+        q_apel = select(
+            func.count().label("total"),
+            func.sum(case((Apelacion.estado == EstadoApelacion.ganada, 1), else_=0)).label(
+                "ganadas"
+            ),
+        )
+        res_a = await self._s.execute(q_apel)
+        fila_a = res_a.one()
+        total_apel = int(fila_a.total or 0)
+        ganadas_apel = int(fila_a.ganadas or 0)
+        tasa_retencion = round((ganadas_apel / total_apel * 100.0), 2) if total_apel > 0 else 0.0
+
         return {
             "tasa_acierto_tarjetas": tasa_tarjetas,
             "quiebras_por_sprint": quiebras_sprint,
-            "retencion_apelaciones": {"tasa_retencion": 0.0, "total_apelaciones": 0},
+            "retencion_apelaciones": {
+                "tasa_retencion": tasa_retencion,
+                "total_apelaciones": total_apel,
+                "apelaciones_ganadas": ganadas_apel,
+            },
         }

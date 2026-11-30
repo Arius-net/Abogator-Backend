@@ -240,7 +240,11 @@ class AuthServicio:
         )
         await self._s.commit()
 
-        enlace = f"{cfg.API_BASE_URL}/v1/auth/restablecer?token={token_raw}"
+        base_url = cfg.FRONTEND_URL or cfg.API_BASE_URL
+        if base_url.endswith("://"):
+            enlace = f"{base_url}restablecer?token={token_raw}"
+        else:
+            enlace = f"{base_url.rstrip('/')}/restablecer?token={token_raw}"
         proveedor = get_correo_provider()
         await proveedor.enviar_recuperacion(
             destinatario=correo,

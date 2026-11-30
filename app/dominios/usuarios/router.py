@@ -70,6 +70,18 @@ async def estado_me(
     return await UsuariosServicio(sesion).estado_usuario(_uid(payload))
 
 
+@router.get(
+    "/me/preferencias",
+    response_model=Preferencias,
+    summary="Obtiene las preferencias del usuario",
+)
+async def obtener_preferencias(
+    payload: UsuarioActual,
+    sesion: AsyncSession = Depends(get_sesion),
+) -> Preferencias:
+    return await UsuariosServicio(sesion).obtener_preferencias(_uid(payload))
+
+
 @router.put(
     "/me/preferencias",
     response_model=Preferencias,

@@ -5,7 +5,11 @@ from datetime import datetime
 from typing import Any
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.esquemas.juego import CierreIntentoRespuesta
+from app.esquemas.juego import (
+    CierreIntentoRespuesta,
+    ContraargumentoInfo,
+    DecisionExamen,
+)
 
 
 class _Base(BaseModel):
@@ -14,23 +18,6 @@ class _Base(BaseModel):
 
 class IniciarExamenInput(_Base):
     id: uuid.UUID = Field(default_factory=uuid.uuid4)
-
-
-class DecisionExamen(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    orden: int
-    hora_crisis: int
-    tarjeta: dict[str, Any]
-    segundos_limite: float
-
-
-class ContraargumentoInfo(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    replica_jefe: str
-    fundamentos: list[dict[str, Any]]
-    segundos_limite: float
 
 
 class IniciarExamenRespuesta(BaseModel):
