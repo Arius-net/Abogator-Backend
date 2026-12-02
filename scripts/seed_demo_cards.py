@@ -141,6 +141,11 @@ async def seed() -> None:
     async with factory() as sesion:
         sesion: AsyncSession
 
+        # Sembrar primero el contenido real del Módulo 1 (desactiva demos viejas de sprints 1..5)
+        from scripts.seed_modulo1 import seed_modulo_1_en_sesion
+
+        await seed_modulo_1_en_sesion(sesion)
+
         sprints_normales = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 19, 20, 21, 22, 23]
 
         for sprint_id in sprints_normales:
