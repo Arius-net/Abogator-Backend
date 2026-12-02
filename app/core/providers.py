@@ -155,6 +155,57 @@ class CorreoMailpitProvider(CorreoProvider):
             return True
 
 
+class CorreoWebhookProvider(CorreoProvider):
+    """Envía correos mediante Webhook HTTPS (Google Apps Script, puerto 443)."""
+
+    def __init__(
+        self,
+        webhook_url: str | None = None,
+        webhook_secret: str | None = None,
+    ) -> None:
+        cfg = get_config()
+        url = (webhook_url if webhook_url is not None else cfg.MAIL_WEBHOOK_URL).strip()
+        secret = (
+            webhook_secret if webhook_secret is not None else cfg.MAIL_WEBHOOK_SECRET
+        ).strip()
+        if not url or not secret:
+            raise ValueError(
+                "Configuración incompleta para CorreoWebhookProvider: "
+                "MAIL_WEBHOOK_URL y MAIL_WEBHOOK_SECRET son obligatorios."
+            )
+        self._url = url
+        self._secret = secret
+
+    async def enviar(
+        self, destinatario: str, asunto: str, cuerpo_html: str, cuerpo_texto: str
+    ) -> bool:
+        import httpx
+
+        payload: dict[str, str] = {
+            "secret": self._secret,
+            "to": destinatario,
+            "subject": asunto,
+            "body": cuerpo_texto,
+        }
+        if cuerpo_html:
+            payload["html"] = cuerpo_html
+
+        async with httpx.AsyncClient(follow_redirects=True, timeout=15.0) as client:
+            resp = await client.post(self._url, json=payload)
+            resp.raise_for_status()
+            data = resp.json()
+
+        if not isinstance(data, dict) or not data.get("ok"):
+            error_remoto = (
+                data.get("error", "respuesta_invalida")
+                if isinstance(data, dict)
+                else "respuesta_invalida"
+            )
+            logger.error("Error en CorreoWebhookProvider | error=%s", error_remoto)
+            raise RuntimeError(f"Error al enviar correo vía webhook: {error_remoto}")
+        return True
+
+
 class AmazonSESProvider(CorreoProvider):
     async def enviar(
         self, destinatario: str, asunto: str, cuerpo_html: str, cuerpo_texto: str
@@ -172,6 +223,8 @@ def get_push_provider() -> PushProvider:
 
 def get_correo_provider() -> CorreoProvider:
     cfg = get_config()
+    if cfg.CORREO_BACKEND == "webhook":
+        return CorreoWebhookProvider()
     if cfg.CORREO_BACKEND == "ses":
         return AmazonSESProvider()
     return CorreoMailpitProvider()

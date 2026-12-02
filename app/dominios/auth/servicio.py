@@ -8,7 +8,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_config
-from app.core.correo import get_correo_provider
+from app.core.correo import construir_enlace_recuperacion, get_correo_provider
 from app.core.errores import (
     CredencialesInvalidas,
     EmailEnUso,
@@ -240,16 +240,17 @@ class AuthServicio:
         )
         await self._s.commit()
 
-        base_url = cfg.FRONTEND_URL or cfg.API_BASE_URL
-        if base_url.endswith("://"):
-            enlace = f"{base_url}restablecer?token={token_raw}"
-        else:
-            enlace = f"{base_url.rstrip('/')}/restablecer?token={token_raw}"
+        enlace = construir_enlace_recuperacion(
+            frontend_url=cfg.FRONTEND_URL,
+            api_base_url=cfg.API_BASE_URL,
+            token_raw=token_raw,
+        )
         proveedor = get_correo_provider()
         await proveedor.enviar_recuperacion(
             destinatario=correo,
             nombre=usuario.nombre,
             enlace=enlace,
+            token=token_raw,
         )
 
     async def restablecer_contrasena(self, token_raw: str, nueva_contrasena: str) -> None:

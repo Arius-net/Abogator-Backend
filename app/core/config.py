@@ -66,7 +66,10 @@ class Configuracion(BaseSettings):
     PUSH_BACKEND: Literal["simulado", "real"] = "simulado"
     FIREBASE_CREDENTIALS_PATH: str = ""
     FIREBASE_CREDENTIALS_JSON: str = ""
-    CORREO_BACKEND: Literal["mailpit", "ses"] = "mailpit"
+    CORREO_BACKEND: Literal["mailpit", "webhook", "ses"] = "mailpit"
+
+    MAIL_WEBHOOK_URL: str = ""
+    MAIL_WEBHOOK_SECRET: str = ""
 
     MAILPIT_HOST: str = "mailpit"
     MAILPIT_PORT: int = 1025

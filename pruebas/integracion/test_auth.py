@@ -358,9 +358,69 @@ class TestSeguridadAuthServicio:
             await servicio.recuperar_contrasena("ana@ejemplo.com")
 
             mock_correo_prov.enviar_recuperacion.assert_awaited_once()
-            enlace = mock_correo_prov.enviar_recuperacion.await_args.kwargs["enlace"]
-            assert enlace.startswith("abogator://restablecer?token=")
+            kwargs_envio = mock_correo_prov.enviar_recuperacion.await_args.kwargs
+            enlace = kwargs_envio["enlace"]
+            token_enviado = kwargs_envio["token"]
+            assert enlace == f"abogator://restablecer?token={token_enviado}"
+            assert len(token_enviado) >= 20
             assert "/v1/auth/restablecer" not in enlace
+
+    def test_endpoint_recuperar_envia_frontend_url_y_token_visible(self) -> None:
+        """POST /v1/auth/recuperar genera correo con FRONTEND_URL sin duplicar ruta y token visible."""
+        from types import SimpleNamespace
+
+        from app.core.correo import CorreoWebhook
+
+        usuario = Usuario(
+            id=uuid.uuid4(),
+            nombre="Ana",
+            correo="ana@ejemplo.com",
+            rol=RolUsuario.jugador,
+            perfil=PerfilUsuario.desarrollador,
+            estado_cuenta=EstadoCuenta.activo,
+        )
+        fake_cfg = SimpleNamespace(
+            FRONTEND_URL="https://app.abogator.com/restablecer",
+            API_BASE_URL="https://api.abogator.com",
+            CORREO_BACKEND="webhook",
+            MAIL_WEBHOOK_URL="https://script.google.com/macros/s/demo/exec",
+            MAIL_WEBHOOK_SECRET="secreto-test-integracion",
+        )
+        mock_resp = MagicMock()
+        mock_resp.raise_for_status = MagicMock()
+        mock_resp.json = MagicMock(return_value={"ok": True, "remaining_quota": 98})
+        mock_http = AsyncMock()
+        mock_http.post = AsyncMock(return_value=mock_resp)
+        mock_http.__aenter__ = AsyncMock(return_value=mock_http)
+        mock_http.__aexit__ = AsyncMock(return_value=None)
+
+        webhook_real = CorreoWebhook(
+            webhook_url=fake_cfg.MAIL_WEBHOOK_URL,
+            webhook_secret=fake_cfg.MAIL_WEBHOOK_SECRET,
+        )
+
+        with (
+            patch("app.dominios.auth.servicio.get_config", return_value=fake_cfg),
+            patch("app.dominios.auth.servicio.get_correo_provider", return_value=webhook_real),
+            patch("app.dominios.auth.repositorio.AuthRepositorio.buscar_por_correo", new_callable=AsyncMock, return_value=usuario),
+            patch("app.dominios.auth.repositorio.AuthRepositorio.invalidar_restablecimientos_previos", new_callable=AsyncMock),
+            patch("app.dominios.auth.repositorio.AuthRepositorio.crear_restablecimiento", new_callable=AsyncMock),
+            patch("httpx.AsyncClient", return_value=mock_http),
+        ):
+            resp = client.post("/v1/auth/recuperar", json={"correo": "ana@ejemplo.com"})
+
+        assert resp.status_code == 200
+        mock_http.post.assert_awaited_once()
+        payload = mock_http.post.await_args.kwargs["json"]
+        assert payload["to"] == "ana@ejemplo.com"
+        assert "https://app.abogator.com/restablecer?token=" in payload["body"]
+        assert "/restablecer/restablecer" not in payload["body"]
+        assert "30 minutos" in payload["body"]
+        assert "copiar y pegar este token" in payload["body"]
+        # Extraer token del enlace y verificar que también aparece aislado como token visible
+        token_en_body = payload["body"].split("?token=", 1)[1].splitlines()[0].strip()
+        assert len(token_en_body) >= 20
+        assert payload["body"].count(token_en_body) >= 2
 
     @pytest.mark.asyncio
     async def test_restablecer_contrasena_revoca_todas_las_sesiones(self) -> None:
