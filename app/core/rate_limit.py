@@ -13,15 +13,17 @@ async def _incrementar_contador(
     limite: int,
 ) -> int:
     """
-    Contador de ventana fija en Redis.
-    Devuelve el valor actual tras incrementar.
-    Lanza DemasiasiasPeticiones si se supera el límite.
+    Contador de ventana fija real en Redis.
+    Fija el TTL únicamente al iniciar la ventana (contador == 1) o si falta TTL,
+    para no reiniciar la expiración en cada petición.
     """
-    pipe = redis.pipeline()
-    pipe.incr(clave)
-    pipe.expire(clave, ventana_seg)
-    resultados = await pipe.execute()
-    contador: int = resultados[0]
+    contador: int = await redis.incr(clave)
+    if contador == 1:
+        await redis.expire(clave, ventana_seg)
+    else:
+        ttl_actual: int = await redis.ttl(clave)
+        if ttl_actual < 0:
+            await redis.expire(clave, ventana_seg)
 
     if contador > limite:
         ttl: int = await redis.ttl(clave)
@@ -46,7 +48,7 @@ async def verificar_rate_usuario(
     redis: Any,
     usuario_id: str,
 ) -> None:
-    """120 peticiones por minuto por usuario autenticado (06 §3)."""
+    """Peticiones por minuto por usuario autenticado (default: 300/min)."""
     cfg = get_config()
     clave = f"rl:usr:{usuario_id}"
     await _incrementar_contador(redis, clave, 60, cfg.RATE_LIMIT_USUARIO_MIN)

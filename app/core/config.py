@@ -53,7 +53,7 @@ class Configuracion(BaseSettings):
 
     LOGIN_MAX_INTENTOS: int = Field(default=10, ge=1)
     LOGIN_VENTANA_MIN: int = Field(default=15, ge=1)
-    RATE_LIMIT_USUARIO_MIN: int = Field(default=120, ge=1)
+    RATE_LIMIT_USUARIO_MIN: int = Field(default=300, ge=1)
 
     ANONIMIZAR_DESPUES_DIAS: int = Field(default=30, ge=1)
 
