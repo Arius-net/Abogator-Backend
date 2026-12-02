@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import secrets
 import uuid
 from datetime import datetime, timedelta
@@ -34,6 +35,8 @@ from app.modelos.usuarios import (
     SesionRefresh,
     Usuario,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class AuthServicio:
@@ -254,20 +257,37 @@ class AuthServicio:
         )
 
     async def restablecer_contrasena(self, token_raw: str, nueva_contrasena: str) -> None:
-        token_hash = hashear_token(token_raw)
+        token_limpio = token_raw.strip().rstrip("/")
+        token_hash = hashear_token(token_limpio)
         reset = await self._repo.buscar_restablecimiento_por_hash(token_hash)
 
         ahora = now()
 
         if reset is None:
+            logger.warning(
+                "Restablecimiento rechazado | motivo=not_found | token_len=%d",
+                len(token_limpio),
+            )
             raise PeticionInvalida(detalle={"motivo": "Token inválido o ya utilizado."})
         if reset.usado_en is not None:
+            logger.warning(
+                "Restablecimiento rechazado | motivo=already_used | token_len=%d",
+                len(token_limpio),
+            )
             raise PeticionInvalida(detalle={"motivo": "Token inválido o ya utilizado."})
         if reset.expira_en < ahora:
+            logger.warning(
+                "Restablecimiento rechazado | motivo=expired | token_len=%d",
+                len(token_limpio),
+            )
             raise PeticionInvalida(detalle={"motivo": "Token vencido."})
 
         usuario = await self._repo.buscar_por_id(reset.usuario_id)
         if usuario is None:
+            logger.warning(
+                "Restablecimiento rechazado | motivo=usuario_inexistente | token_len=%d",
+                len(token_limpio),
+            )
             raise PeticionInvalida(detalle={"motivo": "Token inválido."})
 
         usuario.hash_contrasena = hashear_contrasena(nueva_contrasena)

@@ -4,6 +4,7 @@ import re
 import uuid
 from datetime import datetime
 from typing import Annotated
+from urllib.parse import parse_qs, urlparse
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -83,6 +84,16 @@ class RestablecerInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     token: str
     nueva_contrasena: str
+
+    @field_validator("token")
+    @classmethod
+    def normalizar_token(cls, v: str) -> str:
+        limpio = v.strip()
+        if "token=" in limpio:
+            extraidos = parse_qs(urlparse(limpio).query).get("token")
+            if extraidos and extraidos[0]:
+                limpio = extraidos[0].strip()
+        return limpio.rstrip("/")
 
     @field_validator("nueva_contrasena")
     @classmethod

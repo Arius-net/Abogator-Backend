@@ -201,3 +201,19 @@ class TestEnlaceYCuerpoRecuperacion:
         assert "tok_manual_777" in texto
         assert "30 minutos" in texto
         assert "tok_manual_777" in html
+
+    @pytest.mark.parametrize(
+        ("raw_token", "esperado"),
+        [
+            ("  abc123_XYZ-9 \n", "abc123_XYZ-9"),
+            ("abc123_XYZ-9/", "abc123_XYZ-9"),
+            ("abogator://restablecer?token=abc123_XYZ-9", "abc123_XYZ-9"),
+            ("abogator://restablecer?token=abc123_XYZ-9/", "abc123_XYZ-9"),
+            ("https://app.abogator.com/restablecer?token=abc123_XYZ-9", "abc123_XYZ-9"),
+        ],
+    )
+    def test_restablecer_input_normaliza_token(self, raw_token: str, esperado: str) -> None:
+        from app.esquemas.auth import RestablecerInput
+
+        datos = RestablecerInput(token=raw_token, nueva_contrasena="Password123")
+        assert datos.token == esperado
